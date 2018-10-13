@@ -1,0 +1,192 @@
+import asyncio
+import logging
+import datetime
+import importlib
+
+import lib.action as action
+import lib.exceptions as exc
+
+log = logging.getLogger('goeep.udp')
+
+def _load_module(spec):
+    chunks = spec.split('.')
+    curchunks = []
+    prevpath = None
+    prevmod = None
+    while len(chunks):
+        head, chunks = chunks[0], chunks[1:]
+        curchunks.append(head)
+        modpath = '.'.join(curchunks)
+        try:
+            mod = importlib.import_module(modpath)
+            prevpath = modpath
+            prevmod = mod
+        except (ImportError, ModuleNotFoundError) as e:
+            if len(chunks) == 0:
+                if hasattr(prevmod, head):
+                    return getattr(prevmod, head)
+                else:
+                    raise exc.BadImplementation("Couldn't find '%s' in module '%s'" % (head, prevpath))
+            else:
+                raise exc.BadImplementation("Couldn't load module at '%s'" % spec)
+    raise exc.BadImplementation("Couldn't load module at '%s': nothing more to load" % spec)
+
+class GoeepMessage(object):
+    def __init__(self, cf, from_addr, raw):
+        self.timestamp = datetime.datetime.now()
+        self.cf = cf
+        self.from_addr = from_addr
+        self.raw = raw
+        self.auth_user = None
+        self.from_server = None
+        self._parse()
+    def _parse(self):
+        self.msgdict = {}
+        pairs = self.raw.split(';')
+        for pair in pairs:
+            if len(pair.strip()):
+                # log.debug('  message pair: %s' % pair)
+                (k, v) = pair.split(':', 1)
+                self.msgdict[k.strip()] = v.strip()
+        # print(self.msgdict)
+    def __getitem__(self, k):
+        return self.msgdict[k]
+    def __iter__(self):
+        for x in sorted(self.msgdict, key=lambda x: x):
+            yield x
+    def authenticate(self):
+        username = self.msgdict.get('id', None)
+        password = self.msgdict.get('pass', None)
+        # print(self.msgdict, username, password)
+        authcls = _load_module(self.cf.AUTHENTICATION.get('module', 'lib.auth.allow_all'))
+        auth = authcls(self.cf)
+        if self.is_from_server():
+            srvid = "addr=%s port=%s" % (self.from_addr[0], self.from_addr[1])
+            user = auth.server(srvid)
+            if user is None:
+                log.error("failed to authenticate server '%s'" % srvid)
+        else:
+            user = auth.device(username, password)
+            if user is None:
+                log.error("failed to authenticate device as '%s'" % username)
+        if user is not None:
+            log.info("connection authenticated as '%s'" % user)
+
+        return user
+
+    def set_server_origin(self, is_from_server):
+        self.from_server = is_from_server
+    def is_from_server(self):
+        return self.from_server
+    def is_from_device(self):
+        return not self.from_server
+    def set_auth_user(self, user):
+        self.auth_user = user
+    def get_auth_user(self):
+        return self.auth_user
+
+class ServerUDPClient(object):
+    def __init__(self):
+        self.goip = None
+        self.transport = None
+        self.queue = []
+
+    def set_goip_protocol(self, goip):
+        self.goip = goip
+
+    def connection_made(self, transport):
+        self.transport = transport
+
+    def flush_queue(self):
+        if self.transport:
+            while len(self.queue):
+                msg, self.queue = self.queue[0], self.queue[1:]
+                self.transport.sendto(msg.encode())
+
+    def send(self, msg):
+        if self.transport:
+            self.flush_queue()
+            self.transport.sendto(msg.encode())
+
+    def datagram_received(self, data, addr):
+        self.goip.on_message_from_server(data, addr)
+
+    def error_received(self, err):
+        log.error("ServerUDPClient: %s" % err)
+
+    def connection_lost(self, err):
+        log.info("Server connection closed")
+
+class GoIPUDPProtocol(object):
+    def __init__(self, cf, server, server_addr):
+        self.cf = cf
+        self.server = server
+        self.server_addr = server_addr
+        self.goip_addr = None
+        self.queue = []
+        if self.server is not None:
+            self.server.set_goip_protocol(self)
+
+    def flush_queue(self):
+        if self.transport and self.goip_addr:
+            while len(self.queue):
+                msg, self.queue = self.queue[0], self.queue[1:]
+                self.transport.sendto(msg.encode(), self.goip_addr)
+
+    def connection_made(self, transport):
+        self.transport = transport
+        self.flush_queue()
+
+    def connection_lost(self, err):
+        log.info("Device connection closed: %s" % err)
+
+    def datagram_received(self, data, addr):
+        goip_msg = data.decode()
+        log.debug("message from a device at %s: %s" % (str(addr), str(goip_msg)))
+        self.goip_addr = addr
+
+        act, gmsg = self.on_message(addr, goip_msg)
+        if act == action.DISCARD:
+            return
+        elif act == action.FORWARD:
+            if self.server is not None:
+                self.server.send(goip_msg)
+
+    def on_message_from_server(self, inmsg, addr):
+        log.debug("message from server at %s: %s" % (str(addr), str(inmsg)))
+        act, _ = self.on_message(addr, inmsg.decode())
+        if act == action.DISCARD:
+            return
+        elif act == action.FORWARD:
+            if self.goip_addr:
+                self.transport.sendto(inmsg, self.goip_addr)
+            else:
+                self.queue.append(inmsg)
+
+    def on_message(self, addr, inmsg):
+        gmsg = GoeepMessage(self.cf, addr, inmsg)
+        gmsg.set_server_origin(addr == self.server_addr)
+
+        curmsg = gmsg
+
+        for handler in self.cf.MESSAGE_HANDLERS:
+            log.debug("on_message: calling next handler '%s'" % handler.get('module', None))
+            res, curmsg = self._handle_message(handler, curmsg)
+            if res == action.DISCARD:
+                log.warn("discarding message from sender at %s" % (addr,))
+                return (res, gmsg)
+            # elif res == action.BLACKLIST:
+            #     log.warn("blacklisting sender at %s" % (gmsg.from_addr))
+            #     self.blacklist(addr)
+            #     return (res, None)
+            elif res == action.FORWARD:
+                if curmsg is None:
+                    curmsg = gmsg
+
+        log.debug("on_message: allowing to forward message")
+        return (action.FORWARD, gmsg)
+
+    def _handle_message(self, handler, gmsg):
+        cls = _load_module(handler.get('module', None))
+        h = cls(self.cf)
+        return h.handle(gmsg, handler)
