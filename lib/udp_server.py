@@ -62,7 +62,7 @@ class GoeepMessage(object):
         pairs = self.raw.split(';')
         for pair in pairs:
             if len(pair.strip()):
-                log.debug('  message pair: %s' % pair)
+                # log.debug('  message pair: %s' % pair)
                 (k, v) = pair.split(':', 1)
                 self.msgdict[k.strip()] = v.strip()
         # print(self.msgdict)
