@@ -15,6 +15,7 @@ class LogMessage(handlerbase.AbstractHandler):
                     fh.write(f"  message field: {x} = {msg[x]}\n")
                 fh.write(f"Raw:\n{msg.raw}\n")
                 fh.write("\n")
+                log.debug(f"message logged to file '{hcf['file']}'")
         else:
             level = hcf.get('level', DEFAULT_LEVEL) if hcf is not None else DEFAULT_LEVEL
             log.log(level, "Message from %s received at %s" % (msg.from_addr, msg.timestamp))
