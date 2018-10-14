@@ -61,6 +61,9 @@ class GoeepServer(object):
             local_addr=(self.cf.LISTEN_IP, self.cf.LISTEN_PORT)
         )
         log.info("listening for GoIP messages on %s:%s" % (str(self.cf.LISTEN_IP), str(self.cf.LISTEN_PORT)))
+        if self.cf.PROXY_IP and self.cf.PROXY_PORT:
+            log.info("serving as proxy for the server at %s:%s" % (str(self.cf.PROXY_IP), str(self.cf.PROXY_PORT)))
+
 
         http = http_server.create(self.cf, self.goip_protocol)
         await loop.create_server(http, self.cf.WEB_LISTEN_IP, port=self.cf.WEB_LISTEN_PORT)
