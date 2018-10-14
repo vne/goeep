@@ -12,7 +12,7 @@ TYPES = [
         "type": GOIP_KEEPALIVE,
         "ack": False,
         "colonseparated": True,
-        "name": "goip_keepalive"
+        "name": "goip_keepalive",
         "password_field": "pass",
     },
     {
