@@ -10,6 +10,7 @@ log = logging.getLogger('goeep.auth.htpasswd')
 class Htpasswd(authbase.AuthBase):
     def device(self, username, password):
         if username is None or password is None:
+            log.debug(f"htpasswd: username or password were not supplied ({username}:{password})")
             return None
         htfile = self.cf.AUTHENTICATION.get('htpasswd', None)
         log.debug("htpasswd: using file '%s'" % htfile)
