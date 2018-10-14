@@ -2,8 +2,10 @@ import asyncio
 import logging
 import datetime
 import importlib
+import re
 
 import lib.action as action
+import lib.messagetype as msgtype
 import lib.exceptions as exc
 
 log = logging.getLogger('goeep.udp')
@@ -36,16 +38,31 @@ class GoeepMessage(object):
         self.timestamp = datetime.datetime.now()
         self.cf = cf
         self.from_addr = from_addr
-        self.raw = raw
+        self.raw = raw.strip()
         self.auth_user = None
         self.from_server = None
+        self.mtype = dict()
+        self.type = msgtype.UNKNOWN
         self._parse()
+        log.debug(f"message type detected as '{self.mtype.get('name', 'undefined')}' (ack={self.mtype.get('ack', 'undefined')})")
     def _parse(self):
         self.msgdict = {}
+        self.mtype = msgtype.guess(self.raw)
+        print(self.mtype)
+        self.type = self.mtype.get('type', msgtype.UNKNOWN)
+
+        if self.mtype.get('colonseparated', True):
+            self._parse_colon_separated_message()
+        elif self.type == msgtype.SERVER_RECEIVE_ACK:
+            self._parse_server_receive_ack()
+    def _parse_server_receive_ack(self):
+        m = self.mtype.get('match').match(self.raw)
+        self.msgdict['sendid'] = m.group(1)
+    def _parse_colon_separated_message(self):
         pairs = self.raw.split(';')
         for pair in pairs:
             if len(pair.strip()):
-                # log.debug('  message pair: %s' % pair)
+                log.debug('  message pair: %s' % pair)
                 (k, v) = pair.split(':', 1)
                 self.msgdict[k.strip()] = v.strip()
         # print(self.msgdict)
@@ -56,7 +73,11 @@ class GoeepMessage(object):
             yield x
     def authenticate(self):
         username = self.msgdict.get('id', None)
-        password = self.msgdict.get('pass', None)
+        if 'password_field' in self.mtype:
+            password = self.msgdict.get(self.mtype['password_field'], None)
+        else:
+            # try to guess
+            password = self.msgdict.get('pass', self.msgdict.get('password', None))
         # print(self.msgdict, username, password)
         authcls = _load_module(self.cf.AUTHENTICATION.get('module', 'lib.auth.allow_all'))
         auth = authcls(self.cf)
