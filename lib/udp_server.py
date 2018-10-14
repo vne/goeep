@@ -44,7 +44,7 @@ class GoeepMessage(object):
         self.mtype = dict()
         self.type = msgtype.UNKNOWN
         self._parse()
-        log.debug(f"message type detected as '{self.mtype.get('name', 'undefined')}' (ack={self.mtype.get('ack', 'undefined')})")
+        log.info(f"message type detected as '{self.mtype.get('name', 'undefined')}' (ack={self.mtype.get('ack', 'undefined')})")
     def _parse(self):
         self.msgdict = {}
         self.mtype = msgtype.guess(self.raw)
@@ -91,7 +91,7 @@ class GoeepMessage(object):
             if user is None:
                 log.error("failed to authenticate device as '%s'" % username)
         if user is not None:
-            log.info("connection authenticated as '%s'" % user)
+            log.debug("connection authenticated as '%s'" % user)
 
         return user
 
