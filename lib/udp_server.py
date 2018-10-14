@@ -192,9 +192,9 @@ class GoIPUDPProtocol(object):
 
         curmsg = gmsg
 
-        for handler in self.cf.MESSAGE_HANDLERS:
+        for ih, handler in enumerate(self.cf.MESSAGE_HANDLERS):
             log.debug("on_message: calling next handler '%s'" % handler.get('module', None))
-            res, curmsg = self._handle_message(handler, curmsg)
+            res, curmsg = self._handle_message(handler, curmsg, ih)
             if res == action.DISCARD:
                 log.warn("discarding message from sender at %s" % (addr,))
                 return (res, gmsg)
@@ -209,7 +209,19 @@ class GoIPUDPProtocol(object):
         log.debug("on_message: allowing to forward message")
         return (action.FORWARD, gmsg)
 
-    def _handle_message(self, handler, gmsg):
+    def _handle_message(self, handler, gmsg, hndlid):
+        do_handle = True
+        if 'match' in handler:
+            if callable(handler['match']):
+                do_handle = handler['match'](gmsg)
+            elif isinstance(handler['match'], re.Pattern):
+                do_handle = bool(handler['match'].match(gmsg.raw))
+            else:
+                log.warning(f"Unknown match type for handler '{handler['module']}' at position [{hndlid}], skipping it")
+                return (action.FORWARD, gmsg)
+        if not do_handle:
+            log.debug(f"Handler '{handler['module']}' at position [{hndlid}] doesn't match message")
+            return (action.FORWARD, gmsg)
         cls = _load_module(handler.get('module', None))
         h = cls(self.cf)
         return h.handle(gmsg, handler)
