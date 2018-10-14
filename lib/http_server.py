@@ -4,9 +4,15 @@ import logging
 
 log = logging.getLogger('goeep.http')
 
-async def router(req):
-    return web.Response(text="OK, web thanks\n")
 
+class GoeepWeb(web.UrlDispatcher):
+    def __init__(self, cf, goip):
+        self.cf = cf
+        self.goip = goip
 
-def create():
-    return web.Server(router)
+    async def router(self, req):
+        return web.Response(text="OK, web thanks\n")
+
+def create(cf, goip):
+    gweb = GoeepWeb(cf, goip)
+    return web.Server(lambda x: gweb.router(x))

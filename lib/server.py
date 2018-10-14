@@ -62,8 +62,8 @@ class GoeepServer(object):
         )
         log.info("listening for GoIP messages on %s:%s" % (str(self.cf.LISTEN_IP), str(self.cf.LISTEN_PORT)))
 
-
-        await loop.create_server(http_server.create(), self.cf.WEB_LISTEN_IP, port=self.cf.WEB_LISTEN_PORT)
+        http = http_server.create(self.cf, self.goip_protocol)
+        await loop.create_server(http, self.cf.WEB_LISTEN_IP, port=self.cf.WEB_LISTEN_PORT)
 
     @classmethod
     def process_config(cls, cf):
