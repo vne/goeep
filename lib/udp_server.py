@@ -158,10 +158,12 @@ class GoIPUDPProtocol(object):
         if act == action.DISCARD:
             return
         elif act == action.FORWARD:
+            log.debug("sending server reply to the device '%s'" % self.goip_addr)
             if self.goip_addr:
                 self.transport.sendto(inmsg, self.goip_addr)
             else:
                 self.queue.append(inmsg)
+                log.debug("response from server is queued because device socket isn't immediately available (qlen=%d)" % len(self.queue))
 
     def on_message(self, addr, inmsg):
         gmsg = GoeepMessage(self.cf, addr, inmsg)
