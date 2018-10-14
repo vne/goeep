@@ -158,7 +158,7 @@ class GoIPUDPProtocol(object):
         if act == action.DISCARD:
             return
         elif act == action.FORWARD:
-            log.debug("sending server reply to the device '%s'" % self.goip_addr)
+            log.debug(f"forwarding server reply to the device at {self.goip_addr!r}")
             if self.goip_addr:
                 self.transport.sendto(inmsg, self.goip_addr)
             else:
