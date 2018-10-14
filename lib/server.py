@@ -33,7 +33,7 @@ class GoeepServer(object):
     def start(self):
         try:
             loop = asyncio.get_event_loop()
-            loop.set_debug(True)
+            loop.set_debug(self.cf.LOGS.get('debug_loop', False))
             asyncio.ensure_future(self.run())
             loop.run_forever()
         except KeyboardInterrupt:
