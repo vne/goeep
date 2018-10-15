@@ -17,9 +17,14 @@ GOIP_AUTH_ACK             = 10  # SEND $sendid\n
 GOIP_AUTH_REJECT          = 11 # ERROR $sendid PASSWORD\n
 SERVER_DO_SEND            = 12 # SEND $sendid $telid $telnum\n
 GOIP_SEND_OK              = 13 # OK $sendid $telid $sms_no\n
-GOIP_SEND_FAILED          = 14 # ERROR $sendid $telid errorstatus:$errorid\n
-SERVER_SEND_FIN           = 15 # DONE $sendid\n
-GOIP_SEND_FIN             = 16 # DONE $sendid\n
+GOIP_SEND_WAIT            = 14 # WAIT $sendid $telid\n
+GOIP_SEND_FAILED          = 15 # ERROR $sendid $telid errorstatus:$errorid\n
+SERVER_SEND_FIN           = 16 # DONE $sendid\n
+GOIP_SEND_FIN             = 17 # DONE $sendid\n
+
+GOIP_DELIVERY_REPORT      = 18 # DELIVER:$recvid;id:$id;password:$password;sms_no:$sms_no;state:$deliver_state;num:$send_num
+SERVER_DELIVERY_ACK       = 19 # DELIVER $recvid OK\n
+SERVER_DELIVERY_FAILED    = 20 # DELIVER $recvid ERROR $errmsg
 
 SENDER_GOIP = 1
 SENDER_SERVER = 2
@@ -144,6 +149,16 @@ TYPES = [
         "name": "goip_send_ok",
         "session_id": "sendid",
     },
+    # GOIP_SEND_WAIT            = 14 # WAIT $sendid $telid\n
+    {
+        "match": re.compile("^WAIT (\d+) (\d+)", re.I),
+        "type": GOIP_SEND_WAIT,
+        "allowed_from": [SENDER_GOIP],
+        "ack": True,
+        "colonseparated": False,
+        "name": "goip_send_wait",
+        "session_id": "sendid",
+    },
     # GOIP_SEND_FAILED          = 13 # ERROR $sendid $telid errorstatus:$errorid\n
     {
         "match": re.compile("^ERROR (\d+) (\d+) errorstatus:(.+)", re.I),
@@ -174,6 +189,38 @@ TYPES = [
         "name": "goip_send_fin",
         "session_id": "sendid",
     },
+    # GOIP_DELIVERY_REPORT      = 18 # DELIVER:$recvid;id:$id;password:$password;sms_no:$sms_no;state:$deliver_state;num:$send_num
+    {
+        "match": re.compile("^DELIVER:(\d+);id:(.+);", re.I),
+        "type": GOIP_DELIVERY_REPORT,
+        "allowed_from": [SENDER_GOIP],
+        "ack": False,
+        "colonseparated": True,
+        "name": "goip_delivery_report",
+        "password_field": "password",
+        "session_id": "DELIVER",
+    },
+    # SERVER_DELIVERY_ACK       = 19 # DELIVER $recvid OK\n
+    {
+        "match": re.compile("^DELIVER (\d+) OK", re.I),
+        "type": SERVER_DELIVERY_ACK,
+        "allowed_from": [SENDER_SERVER, SENDER_USER],
+        "ack": True,
+        "colonseparated": False,
+        "name": "server_delivery_ack",
+        "session_id": "recvid",
+    },
+    # SERVER_DELIVERY_FAILED    = 20 # DELIVER $recvid ERROR $errmsg
+    {
+        "match": re.compile("^DELIVER (\d+) ERROR (.+)", re.I),
+        "type": SERVER_DELIVERY_FAILED,
+        "allowed_from": [SENDER_SERVER, SENDER_USER],
+        "ack": True,
+        "colonseparated": False,
+        "name": "server_delivery_failed",
+        "session_id": "recvid",
+    },
+
     {
         "type": UNKNOWN,
         "allowed_from": [SENDER_GOIP, SENDER_SERVER, SENDER_USER],

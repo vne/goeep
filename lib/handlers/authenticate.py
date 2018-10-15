@@ -54,6 +54,7 @@ class Authenticate(handlerbase.AbstractHandler):
             msgtype.UNKNOWN,
             msgtype.GOIP_KEEPALIVE,
             msgtype.GOIP_RECEIVE,
+            msgtype.GOIP_DELIVERY_REPORT,
         ]
 
         # these types of messages create new message session
@@ -61,6 +62,7 @@ class Authenticate(handlerbase.AbstractHandler):
             msgtype.GOIP_KEEPALIVE,
             msgtype.GOIP_RECEIVE,
             msgtype.SERVER_SEND_INIT,
+            msgtype.GOIP_DELIVERY_REPORT,
         ]
 
         remove_session = msg.type in [
@@ -68,6 +70,8 @@ class Authenticate(handlerbase.AbstractHandler):
             msgtype.GOIP_SEND_FIN,
             msgtype.SERVER_RECEIVE_ACK,
             msgtype.SERVER_RECEIVE_FAILED,
+            msgtype.SERVER_DELIVERY_ACK,
+            msgtype.SERVER_DELIVERY_FAILED,
         ]
 
         sid = self.get_session_id(msg)

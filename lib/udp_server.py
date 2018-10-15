@@ -76,12 +76,26 @@ class GoeepMessage(object):
             self._parse_server_do_send()
         elif self.type == msgtype.GOIP_SEND_OK:
             self._parse_goip_send_ok()
+        elif self.type == msgtype.GOIP_SEND_WAIT:
+            self._parse_goip_send_wait()
         elif self.type == msgtype.GOIP_SEND_FAILED:
             self._parse_goip_send_failed()
         elif self.type == msgtype.SERVER_SEND_FIN:
             self._parse_server_send_fin()
         elif self.type == msgtype.GOIP_SEND_FIN:
             self._parse_goip_send_fin()
+        elif self.type == msgtype.SERVER_DELIVERY_ACK:
+            self._parse_server_delivery_ack()
+        elif self.type == msgtype.SERVER_DELIVERY_FAILED:
+            self._parse_server_delivery_failed()
+
+    def _parse_server_delivery_failed(self):
+        m = self.mtype.get('match').match(self.raw)
+        self.msgdict['recvid'] = m.group(1)
+        self.msgdict['error'] = m.group(2)
+    def _parse_server_delivery_ack(self):
+        m = self.mtype.get('match').match(self.raw)
+        self.msgdict['recvid'] = m.group(1)
     def _parse_goip_send_fin(self):
         m = self.mtype.get('match').match(self.raw)
         self.msgdict['sendid'] = m.group(1)
@@ -93,6 +107,10 @@ class GoeepMessage(object):
         self.msgdict['sendid'] = m.group(1)
         self.msgdict['telid'] = m.group(2)
         self.msgdict['error'] = m.group(3)
+    def _parse_goip_send_wait(self):
+        m = self.mtype.get('match').match(self.raw)
+        self.msgdict['sendid'] = m.group(1)
+        self.msgdict['telid'] = m.group(2)
     def _parse_goip_send_ok(self):
         m = self.mtype.get('match').match(self.raw)
         self.msgdict['sendid'] = m.group(1)
