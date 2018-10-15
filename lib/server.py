@@ -13,13 +13,22 @@ DEFAULTS = {
     "UDP_RECV_BUF_SIZE": 65535,
     "PROXY_IP": None,
     "PROXY_PORT": None,
+    "LOCAL_PROXY_ADDR": None,
     "LISTEN_IP": None,
     "LISTEN_PORT": None,
+    "WEB_LISTEN_IP": None,
+    "WEB_LISTEN_PORT": None,
     "DOUBLE_CTRL_C_TIMEOUT": 3,
     "AUTHENTICATION": {
-        "module": "lib.auth.allow_all"
+        "module": "lib.auth.AllowAll"
     },
-    "MESSAGE_HANDLERS": []
+    "MESSAGE_HANDLERS": [],
+    "ALLOW_UNKNOWN_MESSAGES": True,
+    "LOGS": {
+        "format": '%(asctime)-15s Goeep %(name)-25s %(levelname)-8s %(message)s',
+        "level": logging.INFO,
+        "debug_loop": False
+    }
 }
 
 MANDATORY_OPTIONS = ["LISTEN_IP", "LISTEN_PORT"]
@@ -53,7 +62,8 @@ class GoeepServer(object):
             self.proxy_client = udp_server.ServerUDPClient()
             self.proxy_transport, self.proxy_protocol = await loop.create_datagram_endpoint(
                 lambda: self.proxy_client,
-                remote_addr=self.proxy_addr
+                remote_addr=self.proxy_addr,
+                local_addr = self.cf.LOCAL_PROXY_ADDR if hasattr(self.cf, 'LOCAL_PROXY_ADDR') else None,
             )
 
         self.goip_transport, self.goip_protocol = await loop.create_datagram_endpoint(
@@ -62,7 +72,8 @@ class GoeepServer(object):
         )
         log.info("listening for GoIP messages on %s:%s" % (str(self.cf.LISTEN_IP), str(self.cf.LISTEN_PORT)))
         if self.cf.PROXY_IP and self.cf.PROXY_PORT:
-            log.info("serving as proxy for the server at %s:%s" % (str(self.cf.PROXY_IP), str(self.cf.PROXY_PORT)))
+            lsock = self.proxy_transport.get_extra_info('socket')
+            log.info(f"serving as proxy for the server at {self.cf.PROXY_IP!s}:{self.cf.PROXY_PORT!s} (local endpoint {lsock.getsockname()!r})")
 
 
         http = http_server.create(self.cf, self.goip_protocol)
