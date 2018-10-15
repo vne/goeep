@@ -45,7 +45,8 @@ class Authenticate(handlerbase.AbstractHandler):
                 log.warning(f"{msg.msgid}: discarding message because it it's sender isn't allowed to send messages of type {msg.mtype.get('name', 'undefined')}")
                 return (action.DISCARD, None)
 
-        statefile = os.path.join(msg.cf.PROJECT_ROOT, getattr(msg.cf, 'STATE_FILE', DEFAULT_STATE_FILE))
+        statedir = msg.cf.STATE_DIR if hasattr(msg.cf, 'STATE_DIR') else msg.cf.PROJECT_ROOT
+        statefile = os.path.join(statedir, getattr(msg.cf, 'STATE_FILE', DEFAULT_STATE_FILE))
         state = self.read_state(statefile)
 
         # these types of messages should provide password to authenticate themselves
@@ -90,7 +91,8 @@ class Authenticate(handlerbase.AbstractHandler):
             if sid not in state:
                 log.warning(f"{msg.msgid}: message was not authenticated because it doesn't belong to any session")
                 return (action.DISCARD, None)
-            log.debug(f"{msg.msgid}: message was authenticated because it belongs to the session {sid}")
+            if not create_new_session:
+                log.debug(f"{msg.msgid}: message was authenticated because it belongs to the session {sid}")
             state[sid]['messages'].append(msg.raw)
             self.write_state(statefile, state)
 

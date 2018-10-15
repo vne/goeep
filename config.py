@@ -45,4 +45,6 @@ MESSAGE_HANDLERS = [
     }
 ]
 
+STATE_DIR = os.path.join(os.path.dirname(__file__))
+
 UDP_RECV_BUF_SIZE = int(os.environ.get("GOEEP_UDP_RECV_BUF_SIZE", 65535))
