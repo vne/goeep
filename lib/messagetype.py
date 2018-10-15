@@ -101,7 +101,7 @@ TYPES = [
     },
     # SERVER_SEND_AUTH          = 8  # PASSWORD $sendid $password\n
     {
-        "match": re.compile("^PASSWORD (\d+) (.+)", re.I),
+        "match": re.compile("^PASSWORD (\d+)\s+(.+)", re.I),
         "type": SERVER_SEND_AUTH,
         "allowed_from": [SENDER_SERVER, SENDER_USER],
         "ack": False,
