@@ -36,7 +36,7 @@ LOGS = {
 MESSAGE_HANDLERS = [
     {
         "module": "lib.handlers.LogMessage",
-        "level": logging.INFO,
+        "level": logging.NOTSET,
         "match": lambda x: x.type not in [msgtype.GOIP_KEEPALIVE, msgtype.SERVER_KEEPALIVE_ACK],
         "file": os.path.join(os.path.dirname(__file__), 'messages.log'),
     },
