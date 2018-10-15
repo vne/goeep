@@ -4,7 +4,7 @@ import lib.user as user
 class AuthBase(object):
     def __init__(self, cf):
         self.cf = cf
-    def authenticate(self):
+    def device(self):
         raise exc.BadImplementation("AuthBase should be subclassed")
     def server(self, reason):
         return user.Server(reason)
