@@ -1,5 +1,8 @@
 import logging
+import lib.messagetype as msgtype
 import os
+
+PROJECT_ROOT = os.path.dirname(__file__)
 
 LISTEN_IP = str(os.environ.get("GOEEP_LISTEN_IP", "127.0.0.1"))
 LISTEN_PORT = int(os.environ.get("GOEEP_LISTEN_PORT", 44444))
@@ -7,11 +10,16 @@ LISTEN_PORT = int(os.environ.get("GOEEP_LISTEN_PORT", 44444))
 WEB_LISTEN_IP = str(os.environ.get("GOEEP_WEB_LISTEN_IP", "127.0.0.1"))
 WEB_LISTEN_PORT = int(os.environ.get("GOEEP_WEB_LISTEN_PORT", 44445))
 
+# PROXY_IP = str(os.environ.get("GOEEP_PROXY_IP", "213.219.38.29"))
+# PROXY_PORT = int(os.environ.get("GOEEP_PROXY_PORT", 44444))
 PROXY_IP = str(os.environ.get("GOEEP_PROXY_IP", "127.0.0.1"))
 PROXY_PORT = int(os.environ.get("GOEEP_PROXY_PORT", 33333))
+LOCAL_PROXY_ADDR = ('127.0.0.1', 32222)
+
+ALLOW_UNKNOWN_MESSAGES = False
 
 AUTHENTICATION = {
-    # "module": "lib.auth.allow_all",
+    # "module": "lib.auth.AllowAll",
     "module": "lib.auth.Htpasswd",
     "htpasswd": os.environ.get("GOEEP_PWFILE", os.path.join(os.path.dirname(__file__), 'pwfile'))
 }
@@ -28,7 +36,9 @@ LOGS = {
 MESSAGE_HANDLERS = [
     {
         "module": "lib.handlers.LogMessage",
-        "level": logging.INFO
+        "level": logging.INFO,
+        "match": lambda x: x.type not in [msgtype.GOIP_KEEPALIVE, msgtype.SERVER_KEEPALIVE_ACK],
+        "file": os.path.join(os.path.dirname(__file__), 'messages.log'),
     },
     {
         "module": "lib.handlers.Authenticate",
