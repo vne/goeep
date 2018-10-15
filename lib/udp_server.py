@@ -256,7 +256,7 @@ class GoIPUDPProtocol(object):
 
     def datagram_received(self, data, addr):
         goip_msg = data.decode()
-        log.debug("message from a device at %s: %s" % (str(addr), str(goip_msg)))
+        log.log(logging.NOTSET, "message from a device at %s: %s" % (str(addr), str(goip_msg)))
         self.goip_addr = addr
 
         act, gmsg = self.on_message(addr, goip_msg)
