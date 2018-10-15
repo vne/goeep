@@ -273,6 +273,8 @@ class GoIPUDPProtocol(object):
             gmsg.set_message_sender(msgtype.SENDER_GOIP)
         gmsg.parse()
         log.info(f"{gmsg.msgid}: message type detected as '{gmsg.mtype.get('name', 'undefined')}' (ack={gmsg.mtype.get('ack', 'undefined')})")
+        if gmsg.type == msgtype.UNKNOWN and self.cf.LOG_UNKNOWN_MESSAGES:
+            log.info(f"{gmsg.msgid}: type UNKNOWN: {gmsg.raw}")
 
 
         curmsg = gmsg
@@ -310,7 +312,7 @@ class GoIPUDPProtocol(object):
                 log.warning(f"{gmsg.msgid}: unknown match type for handler '{handler['module']}' at position [{hndlid}], skipping it")
                 return (action.FORWARD, gmsg)
         if not do_handle:
-            log.debug(f"{gmsg.msgid}: handler '{handler['module']}' at position [{hndlid}] doesn't match message")
+            log.log(logging.NOTSET, f"{gmsg.msgid}: handler '{handler['module']}' at position [{hndlid}] doesn't match message")
             return (action.FORWARD, gmsg)
         cls = _load_module(handler.get('module', None))
         h = cls(self.cf)

@@ -17,6 +17,7 @@ PROXY_PORT = int(os.environ.get("GOEEP_PROXY_PORT", 33333))
 LOCAL_PROXY_ADDR = ('127.0.0.1', 32222)
 
 ALLOW_UNKNOWN_MESSAGES = False
+LOG_UNKNOWN_MESSAGES = True
 
 AUTHENTICATION = {
     # "module": "lib.auth.AllowAll",

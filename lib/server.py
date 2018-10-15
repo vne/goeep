@@ -24,6 +24,7 @@ DEFAULTS = {
     },
     "MESSAGE_HANDLERS": [],
     "ALLOW_UNKNOWN_MESSAGES": True,
+    "LOG_UNKNOWN_MESSAGES": True,
     "LOGS": {
         "format": '%(asctime)-15s Goeep %(name)-25s %(levelname)-8s %(message)s',
         "level": logging.INFO,
