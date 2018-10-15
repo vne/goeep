@@ -2,6 +2,8 @@ import asyncio
 import logging
 import datetime
 import importlib
+import hashlib
+import time
 import re
 
 import lib.action as action
@@ -43,28 +45,99 @@ class GoeepMessage(object):
         self.from_server = None
         self.mtype = dict()
         self.type = msgtype.UNKNOWN
-        self._parse()
-        log.info(f"message type detected as '{self.mtype.get('name', 'undefined')}' (ack={self.mtype.get('ack', 'undefined')})")
-    def _parse(self):
+        self.sender = None
+        # self._parse()
+    def parse(self):
         self.msgdict = {}
-        self.mtype = msgtype.guess(self.raw)
-        print(self.mtype)
+        self.mtype = msgtype.guess(self)
+        # print(self.mtype)
         self.type = self.mtype.get('type', msgtype.UNKNOWN)
+
+        hashin = (str(time.time()) + str(self.raw)).encode('utf-8')
+        self.msgid = hashlib.sha1(hashin).hexdigest()[-8:]
 
         if self.mtype.get('colonseparated', True):
             self._parse_colon_separated_message()
         elif self.type == msgtype.SERVER_RECEIVE_ACK:
             self._parse_server_receive_ack()
-    def _parse_server_receive_ack(self):
+        elif self.type == msgtype.SERVER_SEND_INIT:
+            self._parse_server_send_init()
+        elif self.type == msgtype.GOIP_SEND_AUTH_REQUEST:
+            self._parse_goip_send_auth_request()
+        elif self.type == msgtype.GOIP_SEND_FAILED:
+            self._parse_goip_send_failed()
+        elif self.type == msgtype.SERVER_SEND_AUTH:
+            self._parse_server_send_auth()
+        elif self.type == msgtype.GOIP_AUTH_ACK:
+            self._parse_goip_auth_ack()
+        elif self.type == msgtype.GOIP_AUTH_REJECT:
+            self._parse_goip_auth_reject()
+        elif self.type == msgtype.SERVER_DO_SEND:
+            self._parse_server_do_send()
+        elif self.type == msgtype.GOIP_SEND_OK:
+            self._parse_goip_send_ok()
+        elif self.type == msgtype.GOIP_SEND_FAILED:
+            self._parse_goip_send_failed()
+        elif self.type == msgtype.SERVER_SEND_FIN:
+            self._parse_server_send_fin()
+        elif self.type == msgtype.GOIP_SEND_FIN:
+            self._parse_goip_send_fin()
+    def _parse_goip_send_fin(self):
         m = self.mtype.get('match').match(self.raw)
         self.msgdict['sendid'] = m.group(1)
+    def _parse_server_send_fin(self):
+        m = self.mtype.get('match').match(self.raw)
+        self.msgdict['sendid'] = m.group(1)
+    def _parse_goip_send_failed(self):
+        m = self.mtype.get('match').match(self.raw)
+        self.msgdict['sendid'] = m.group(1)
+        self.msgdict['telid'] = m.group(2)
+        self.msgdict['error'] = m.group(3)
+    def _parse_goip_send_ok(self):
+        m = self.mtype.get('match').match(self.raw)
+        self.msgdict['sendid'] = m.group(1)
+        self.msgdict['telid'] = m.group(2)
+        self.msgdict['sms_no'] = m.group(3)
+    def _parse_server_do_send(self):
+        m = self.mtype.get('match').match(self.raw)
+        self.msgdict['sendid'] = m.group(1)
+        self.msgdict['telid'] = m.group(2)
+        self.msgdict['telnum'] = m.group(3)
+    def _parse_goip_auth_reject(self):
+        m = self.mtype.get('match').match(self.raw)
+        self.msgdict['sendid'] = m.group(1)
+    def _parse_goip_auth_ack(self):
+        m = self.mtype.get('match').match(self.raw)
+        self.msgdict['sendid'] = m.group(1)
+    def _parse_server_send_auth(self):
+        m = self.mtype.get('match').match(self.raw)
+        self.msgdict['sendid'] = m.group(1)
+        self.msgdict['password'] = m.group(2)
+    def _parse_goip_send_failed(self):
+        m = self.mtype.get('match').match(self.raw)
+        self.msgdict['sendid'] = m.group(1)
+        self.msgdict['error'] = m.group(2)
+    def _parse_goip_send_auth_request(self):
+        m = self.mtype.get('match').match(self.raw)
+        self.msgdict['sendid'] = m.group(1)
+    def _parse_server_send_init(self):
+        m = self.mtype.get('match').match(self.raw)
+        self.msgdict['sendid'] = m.group(1)
+        self.msgdict['length'] = m.group(2)
+        self.msgdict['msg'] = m.group(3)
+    def _parse_server_receive_ack(self):
+        m = self.mtype.get('match').match(self.raw)
+        self.msgdict['recvid'] = m.group(1)
     def _parse_colon_separated_message(self):
-        pairs = self.raw.split(';')
-        for pair in pairs:
-            if len(pair.strip()):
-                # log.debug('  message pair: %s' % pair)
-                (k, v) = pair.split(':', 1)
-                self.msgdict[k.strip()] = v.strip()
+        try:
+            pairs = self.raw.split(';')
+            for pair in pairs:
+                if len(pair.strip()):
+                    # log.debug('  message pair: %s' % pair)
+                    (k, v) = pair.split(':', 1)
+                    self.msgdict[k.strip()] = v.strip()
+        except ValueError:
+            log.info(f"{self.msgid}: it seems like this message isn't a colon-separated one, giving up parsing")
         # print(self.msgdict)
     def __getitem__(self, k):
         return self.msgdict[k]
@@ -82,19 +155,21 @@ class GoeepMessage(object):
         authcls = _load_module(self.cf.AUTHENTICATION.get('module', 'lib.auth.allow_all'))
         auth = authcls(self.cf)
         if self.is_from_server():
-            srvid = "addr=%s port=%s" % (self.from_addr[0], self.from_addr[1])
+            srvid = f"addr={self.from_addr[0]} port={self.from_addr[1]}"
             user = auth.server(srvid)
             if user is None:
-                log.error("failed to authenticate server '%s'" % srvid)
+                log.error(f"{self.msgid}: failed to authenticate server '{srvid}'")
         else:
             user = auth.device(username, password)
             if user is None:
-                log.error("failed to authenticate device as '%s'" % username)
+                log.error(f"{self.msgid}: failed to authenticate device as '{username}'")
         if user is not None:
-            log.debug("connection authenticated as '%s'" % user)
+            log.debug(f"{self.msgid}: connection authenticated as '{user}'")
 
         return user
 
+    def set_message_sender(self, sender):
+        self.sender = sender
     def set_server_origin(self, is_from_server):
         self.from_server = is_from_server
     def is_from_server(self):
@@ -172,14 +247,17 @@ class GoIPUDPProtocol(object):
         elif act == action.FORWARD:
             if self.server is not None:
                 self.server.send(goip_msg)
+                log.debug(f"{gmsg.msgid}: message was sent to the server at {self.server_addr!r}")
+            else:
+                log.debug(f"Can't forward message because there's no server connection. Dropping message.")
 
     def on_message_from_server(self, inmsg, addr):
-        log.debug("message from server at %s: %s" % (str(addr), str(inmsg)))
+        log.log(logging.NOTSET, "message from server at %s: %s" % (str(addr), str(inmsg)))
         act, _ = self.on_message(addr, inmsg.decode())
         if act == action.DISCARD:
             return
         elif act == action.FORWARD:
-            log.debug(f"forwarding server reply to the device at {self.goip_addr!r}")
+            log.log(logging.NOTSET, f"forwarding server reply to the device at {self.goip_addr!r}")
             if self.goip_addr:
                 self.transport.sendto(inmsg, self.goip_addr)
             else:
@@ -189,14 +267,21 @@ class GoIPUDPProtocol(object):
     def on_message(self, addr, inmsg):
         gmsg = GoeepMessage(self.cf, addr, inmsg)
         gmsg.set_server_origin(addr == self.server_addr)
+        if gmsg.is_from_server():
+            gmsg.set_message_sender(msgtype.SENDER_SERVER)
+        elif gmsg.is_from_device():
+            gmsg.set_message_sender(msgtype.SENDER_GOIP)
+        gmsg.parse()
+        log.info(f"{gmsg.msgid}: message type detected as '{gmsg.mtype.get('name', 'undefined')}' (ack={gmsg.mtype.get('ack', 'undefined')})")
+
 
         curmsg = gmsg
 
         for ih, handler in enumerate(self.cf.MESSAGE_HANDLERS):
-            log.debug("on_message: calling next handler '%s'" % handler.get('module', None))
+            log.log(logging.NOTSET, f"{gmsg.msgid}: on_message: calling next handler '{handler.get('module', None)}'")
             res, curmsg = self._handle_message(handler, curmsg, ih)
             if res == action.DISCARD:
-                log.warn("discarding message from sender at %s" % (addr,))
+                log.warn(f"{gmsg.msgid}: discarding message from sender at {addr}")
                 return (res, gmsg)
             # elif res == action.BLACKLIST:
             #     log.warn("blacklisting sender at %s" % (gmsg.from_addr))
@@ -206,7 +291,12 @@ class GoIPUDPProtocol(object):
                 if curmsg is None:
                     curmsg = gmsg
 
-        log.debug("on_message: allowing to forward message")
+        if gmsg.type == msgtype.UNKNOWN:
+            if not self.cf.ALLOW_UNKNOWN_MESSAGES:
+                log.info(f"{gmsg.msgid}: discarding message of unknown type (set ALLOW_UNKNOWN_MESSAGES to True to allow forwarding of such messages)")
+                return (action.DISCARD, gmsg)
+
+        log.debug(f"{gmsg.msgid}: on_message: allowing to forward message")
         return (action.FORWARD, gmsg)
 
     def _handle_message(self, handler, gmsg, hndlid):
@@ -217,10 +307,10 @@ class GoIPUDPProtocol(object):
             elif isinstance(handler['match'], re.Pattern):
                 do_handle = bool(handler['match'].match(gmsg.raw))
             else:
-                log.warning(f"Unknown match type for handler '{handler['module']}' at position [{hndlid}], skipping it")
+                log.warning(f"{gmsg.msgid}: unknown match type for handler '{handler['module']}' at position [{hndlid}], skipping it")
                 return (action.FORWARD, gmsg)
         if not do_handle:
-            log.debug(f"Handler '{handler['module']}' at position [{hndlid}] doesn't match message")
+            log.debug(f"{gmsg.msgid}: handler '{handler['module']}' at position [{hndlid}] doesn't match message")
             return (action.FORWARD, gmsg)
         cls = _load_module(handler.get('module', None))
         h = cls(self.cf)
