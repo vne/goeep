@@ -26,6 +26,9 @@ GOIP_DELIVERY_REPORT      = 18 # DELIVER:$recvid;id:$id;password:$password;sms_n
 SERVER_DELIVERY_ACK       = 19 # DELIVER $recvid OK\n
 SERVER_DELIVERY_FAILED    = 20 # DELIVER $recvid ERROR $errmsg
 
+GOIP_GSM_NUMBER_OK        = 21 # get_gsm_num $sendid $gsmnum
+GOIP_GSM_NUMBER_FAILED    = 22 # ERROR $sendid $errmsg
+
 SENDER_GOIP = 1
 SENDER_SERVER = 2
 SENDER_USER = 3
@@ -220,6 +223,16 @@ TYPES = [
         "name": "server_delivery_failed",
         "session_id": "recvid",
     },
+    # GOIP_GSM_NUMBER_OK    = 21 # DELIVER $recvid ERROR $errmsg
+    {
+        "match": re.compile("^get_gsm_num (\d+) (.+)", re.I),
+        "type": GOIP_GSM_NUMBER_OK,
+        "allowed_from": [SENDER_GOIP],
+        "ack": True,
+        "colonseparated": False,
+        "name": "goip_gsm_number_ok",
+        "session_id": "sendid",
+    },
 
     {
         "type": UNKNOWN,
@@ -241,4 +254,3 @@ def guess(gmsg):
             if 'match' not in t or t.get('match').match(gmsg.raw):
                 return t
     return get(UNKNOWN)
-
