@@ -50,7 +50,7 @@ MESSAGE_HANDLERS = [
     #     "endpoint": "http://localhost:44433/incoming_message?text=%(text)s&sender=%(sender)s&device=%(device)s",
     #     "method": "GET",
     #     "match": lambda x: x.type == msgtype.GOIP_RECEIVE,
-    # }
+    # },
 ]
 
 STATE_DIR = os.path.join(os.path.dirname(__file__))
