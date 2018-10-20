@@ -2,6 +2,7 @@ import asyncio
 import logging
 import datetime
 import importlib
+import random
 import hashlib
 import time
 import re
@@ -343,7 +344,7 @@ class GoIPUDPProtocol(object):
             log.debug(f"{gmsg.msgid}: updating GoIP credentials")
             self.sessionmgr.update_credentials(gmsg)
             if gmsg['id'] not in self.dev2phone:
-                sendid = self.sessionmgr.gen_new_session_id()
+                sendid = random.randint(1, 32767)
                 self.transport.sendto(f"get_gsm_num {sendid} {self.sessionmgr.get_credentials(gmsg['id'])}\n".encode(), self.goip_addr)
                 log.debug(f"requested GSM phone number from device {gmsg['id']} (session {sendid})")
                 self.phone_number_requested = (sendid, gmsg['id'])
