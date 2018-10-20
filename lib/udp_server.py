@@ -336,6 +336,8 @@ class GoIPUDPProtocol(object):
                 self.phone2dev[gmsg['number']] = self.phone_number_requested[1]
                 log.info(f"phone number of device {self.phone_number_requested[1]} is {gmsg['number']}")
                 self.phone_number_requested = None
+            else:
+                log.debug(f"got mismatching response for GSM phone number (session {gmsg['sendid']})")
 
         if gmsg.type == msgtype.GOIP_KEEPALIVE:
             log.debug(f"{gmsg.msgid}: updating GoIP credentials")
@@ -343,6 +345,7 @@ class GoIPUDPProtocol(object):
             if gmsg['id'] not in self.dev2phone:
                 sendid = self.sessionmgr.gen_new_session_id()
                 self.transport.sendto(f"get_gsm_num {sendid} {self.sessionmgr.get_credentials(gmsg['id'])}\n".encode(), self.goip_addr)
+                log.debug(f"requested GSM phone number from device {gmsg['id']} (session {sendid})")
                 self.phone_number_requested = (sendid, gmsg['id'])
 
         if act == action.DISCARD:
