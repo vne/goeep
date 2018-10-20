@@ -29,7 +29,8 @@ LOGS = {
     "format": '%(asctime)-15s Goeep %(name)-25s %(levelname)-8s %(message)s',
     "level": int(os.environ.get("GOEEP_LOG_LEVEL", logging.DEBUG)),
     "components": {
-        "passlib": logging.INFO
+        "passlib": logging.INFO,
+        "urllib3.connectionpool": logging.INFO,
     },
     "debug_loop": bool(os.environ.get("GOEEP_DEBUG_LOOP", False))
 }
@@ -43,7 +44,13 @@ MESSAGE_HANDLERS = [
     },
     {
         "module": "lib.handlers.Authenticate",
-    }
+    },
+    # {
+    #     "module": "lib.handlers.ForwardSMS2HTTP",
+    #     "endpoint": "http://localhost:44433/incoming_message?text=%(text)s&sender=%(sender)s&device=%(device)s",
+    #     "method": "GET",
+    #     "match": lambda x: x.type == msgtype.GOIP_RECEIVE,
+    # }
 ]
 
 STATE_DIR = os.path.join(os.path.dirname(__file__))
