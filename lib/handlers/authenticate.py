@@ -10,7 +10,7 @@ import os
 log = logging.getLogger('goeep.h.authenticate')
 
 DEFAULT_LEVEL = logging.DEBUG
-DEFAULT_STATE_FILE = 'goeep.sessions'
+# DEFAULT_STATE_FILE = 'goeep.sessions'
 
 UNKNOWN                   = 0
 
@@ -45,9 +45,9 @@ class Authenticate(handlerbase.AbstractHandler):
                 log.warning(f"{msg.msgid}: discarding message because it it's sender isn't allowed to send messages of type {msg.mtype.get('name', 'undefined')}")
                 return (action.DISCARD, None)
 
-        statedir = msg.cf.STATE_DIR if hasattr(msg.cf, 'STATE_DIR') else msg.cf.PROJECT_ROOT
-        statefile = os.path.join(statedir, getattr(msg.cf, 'STATE_FILE', DEFAULT_STATE_FILE))
-        state = self.read_state(statefile)
+        # statedir = msg.cf.STATE_DIR if hasattr(msg.cf, 'STATE_DIR') else msg.cf.PROJECT_ROOT
+        # statefile = os.path.join(statedir, getattr(msg.cf, 'STATE_FILE', DEFAULT_STATE_FILE))
+        # state = self.read_state(statefile)
 
         # these types of messages should provide password to authenticate themselves
         should_authenticate = msg.type in [
@@ -74,15 +74,16 @@ class Authenticate(handlerbase.AbstractHandler):
             msgtype.SERVER_DELIVERY_FAILED,
         ]
 
-        sid = self.get_session_id(msg)
+        sid = msg.session_id # msg.goip.sessionmgr.get_session_id(msg)
         if create_new_session:
             if sid is None:
                 log.warning(f"{msg.msgid}: message doesn't define a session id (probably, it was sent from the wrong side), giving up")
                 return (action.DISCARD, None)
             else:
-                state[sid] = { "messages": [ msg.raw ], "create_time": time.time() }
-                self.write_state(statefile, state)
+                # state[sid] = { "messages": [ msg.raw ], "create_time": time.time() }
+                # self.write_state(statefile, state)
                 log.debug(f"{msg.msgid}: new session {sid} was created")
+                msg.goip.sessionmgr.create(sid, msg)
 
         if should_authenticate:
             user = msg.authenticate()
@@ -92,45 +93,29 @@ class Authenticate(handlerbase.AbstractHandler):
             return (action.FORWARD, None)
         else:
             # messages that do not require authentication should belong to an existing session
-            if sid not in state:
+            # if sid not in state:
+            if not msg.goip.sessionmgr.exists(sid):
                 log.warning(f"{msg.msgid}: message was not authenticated because it doesn't belong to any session")
                 return (action.DISCARD, None)
             if not create_new_session:
                 log.debug(f"{msg.msgid}: message was authenticated because it belongs to the session {sid}")
-            state[sid]['messages'].append(msg.raw)
-            self.write_state(statefile, state)
+            msg.goip.sessionmgr.append(sid, msg)
+            # state[sid]['messages'].append(msg.raw)
+            # self.write_state(statefile, state)
 
-            if remove_session and sid in state:
-                del state[sid]
-                self.write_state(statefile, state)
+            if remove_session and msg.goip.sessionmgr.exists(sid):
+                # del state[sid]
+                # self.write_state(statefile, state)
+                msg.goip.sessionmgr.remove(sid)
                 log.debug(f"{msg.msgid}: session {sid} was closed and removed")
 
             return (action.FORWARD, None)
 
-    def get_session_id(self, msg):
-        sidname = msg.mtype.get('session_id', None)
-        if sidname is None and msg.type != msgtype.UNKNOWN:
-            raise exc.BadImplementation(f"Message type {msg.type} doesn't have session_id defined")
-        if msg.type == msgtype.UNKNOWN:
-            return None
-        return msg[sidname]
+    # def get_session_id(self, msg):
+    #     sidname = msg.mtype.get('session_id', None)
+    #     if sidname is None and msg.type != msgtype.UNKNOWN:
+    #         raise exc.BadImplementation(f"Message type {msg.type} doesn't have session_id defined")
+    #     if msg.type == msgtype.UNKNOWN:
+    #         return None
+    #     return msg[sidname]
 
-    def read_state(self, fpath):
-        try:
-            state = json.loads(open(fpath).read())
-            log.log(logging.NOTSET, f"Authentication state read from '{fpath}'")
-        except FileNotFoundError:
-            log.debug(f"File '{fpath}' with authentication state doesn't exist")
-            state = {}
-        except json.decoder.JSONDecodeError as e:
-            log.debug(f"Error parsing authentication state file, dropping state: {str(e)}")
-            state = {}
-        return state
-
-    def write_state(self, fpath, state):
-        try:
-            with open(fpath, 'w') as fh:
-                fh.write(json.dumps(state, indent=4))
-            log.log(logging.NOTSET, f"Authentication state saved to '{fpath}'")
-        except Exception as e:
-            log.error(f"Error saving authentication state to '{fpath}': {e}")
