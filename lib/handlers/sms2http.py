@@ -41,6 +41,7 @@ class ForwardSMS2HTTP(handlerbase.AbstractHandler):
         log.log(level, f"{msg.msgid}: got message of type {msg.mtype['name']}")
         ctx = {
             "sender": msg['srcnum'],
+            "dest": msg.goip.dev2phone[msg.device_id],
             "device": str(msg.get_auth_user()),
             "text": msg['msg'],
         }
