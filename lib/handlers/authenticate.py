@@ -88,7 +88,6 @@ class Authenticate(handlerbase.AbstractHandler):
         if should_authenticate:
             user = msg.authenticate()
             if user is None:
-                msg.device_id = user.id
                 return (action.DISCARD, None)
             msg.set_auth_user(user)
             return (action.FORWARD, None)
