@@ -22,6 +22,8 @@ DEFAULTS = {
     "AUTHENTICATION": {
         "module": "lib.auth.AllowAll"
     },
+    "WEB_AUTHENTICATION": None,
+    "WEB_ALLOWED_ADDRESSES": [],
     "MESSAGE_HANDLERS": [],
     "ALLOW_UNKNOWN_MESSAGES": True,
     "LOG_UNKNOWN_MESSAGES": True,
