@@ -26,7 +26,7 @@ class Manager(object):
     def gen_new_session_id(self):
         sid = None
         while sid is None or self.exists(sid):
-            sid = random.randint(9999, 4294967295) # let is be 5 digits at least, and not larger than 2^32-1
+            sid = random.randint(1, 32767)
         return sid
 
     def create(self, sid, msg, data=None):
