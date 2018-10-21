@@ -341,7 +341,7 @@ class GoIPUDPProtocol(object):
                 log.debug(f"got mismatching response for GSM phone number (session {gmsg['sendid']})")
 
         if gmsg.type == msgtype.GOIP_KEEPALIVE:
-            log.debug(f"{gmsg.msgid}: updating GoIP credentials")
+            # log.debug(f"{gmsg.msgid}: updating GoIP credentials")
             self.sessionmgr.update_credentials(gmsg)
             if gmsg['id'] not in self.dev2phone:
                 sendid = random.randint(1, 32767)

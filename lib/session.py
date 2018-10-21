@@ -65,8 +65,8 @@ class Manager(object):
 
     def get(self, sid, key):
         if sid not in self.state:
-            if sid not in self.removed:
-                log.error(f"Session {sid} couldn't be found")
+            # if sid not in self.removed:
+            #     log.error(f"Session {sid} couldn't be found")
             return False
         return self.state[sid].get(key, None)
 
@@ -116,7 +116,7 @@ class Manager(object):
             return
         goipid = msg['id']
         password = msg[msg.mtype.get('password_field', 'pass')]
-        log.debug(f"updating GoIP credentials: {goipid} password={password}")
+        log.log(logging.NOTSET, f"updating GoIP credentials for {goipid}")
         self.creds[goipid] = password
 
     def get_credentials(self, goipid):
