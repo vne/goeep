@@ -9,6 +9,8 @@ LISTEN_PORT = int(os.environ.get("GOEEP_LISTEN_PORT", 44444))
 
 WEB_LISTEN_IP = str(os.environ.get("GOEEP_WEB_LISTEN_IP", "127.0.0.1"))
 WEB_LISTEN_PORT = int(os.environ.get("GOEEP_WEB_LISTEN_PORT", 44445))
+WEB_AUTHENTICATION = os.environ.get("GOEEP_WEB_AUTHENTICATION", os.path.join(os.path.dirname(__file__), 'web_pwfile'))
+WEB_ALLOWED_ADDRESSES = os.environ.get("GOEEP_WEB_ALLOWED_ADDRESSES", ["127.0.0.1"])
 
 # PROXY_IP = str(os.environ.get("GOEEP_PROXY_IP", "213.219.38.29"))
 # PROXY_PORT = int(os.environ.get("GOEEP_PROXY_PORT", 44444))
