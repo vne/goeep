@@ -121,5 +121,5 @@ class Manager(object):
 
     def get_credentials(self, goipid):
         log.debug(f"retrieving GoIP credentials: {goipid}")
-        log.debug(f"credstore: {self.creds!r}")
+        # log.debug(f"credstore: {self.creds!r}")
         return self.creds.get(goipid, None)
