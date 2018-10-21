@@ -78,8 +78,10 @@ class GoeepServer(object):
             log.info(f"serving as proxy for the server at {self.cf.PROXY_IP!s}:{self.cf.PROXY_PORT!s} (local endpoint {lsock.getsockname()!r})")
 
 
-        http = http_server.create(self.cf, self.goip_protocol)
-        await loop.create_server(http, self.cf.WEB_LISTEN_IP, port=self.cf.WEB_LISTEN_PORT)
+        if self.cf.WEB_LISTEN_IP and self.cf.WEB_LISTEN_PORT:
+            http = http_server.create(self.cf, self.goip_protocol)
+            await loop.create_server(http, self.cf.WEB_LISTEN_IP, port=self.cf.WEB_LISTEN_PORT)
+            log.info(f"listening for incoming HTTP connections at {self.cf.WEB_LISTEN_IP!s}:{self.cf.WEB_LISTEN_PORT!s}")
 
     @classmethod
     def process_config(cls, cf):
