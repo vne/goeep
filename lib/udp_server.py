@@ -295,6 +295,10 @@ class GoIPUDPProtocol(object):
         self.phone_number_requested = None
         if self.server is not None:
             self.server.set_goip_protocol(self)
+        for dev in self.cf.DEVICE2PHONE:
+            log.debug(f"predefined dev2phone mapping: {dev} -> {self.cf.DEVICE2PHONE.get(dev)}")
+            self.dev2phone[dev] = self.cf.DEVICE2PHONE.get(dev)
+            self.phone2dev[self.cf.DEVICE2PHONE.get(dev)] = dev
 
     def flush_queue(self):
         if self.transport and self.goip_addr:

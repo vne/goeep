@@ -29,7 +29,8 @@ DEFAULTS = {
         "format": '%(asctime)-15s Goeep %(name)-25s %(levelname)-8s %(message)s',
         "level": logging.INFO,
         "debug_loop": False
-    }
+    },
+    "DEVICE2PHONE": {}
 }
 
 MANDATORY_OPTIONS = ["LISTEN_IP", "LISTEN_PORT"]
