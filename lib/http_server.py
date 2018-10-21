@@ -1,5 +1,9 @@
 import asyncio
 from aiohttp import web
+from passlib.apache import HtpasswdFile
+import base64
+import json
+import netaddr
 import logging
 import re
 
@@ -49,7 +53,69 @@ class GoeepWeb(web.UrlDispatcher):
     def default(self, req):
         return web.Response(status=400)
 
+    def authenticate(self, req, path):
+        try:
+            ht = HtpasswdFile(path)
+            authh = req.headers['authorization']
+            method, creds = authh.split(None, 1)
+            if method.lower() != 'basic':
+                log.warning(f"send_message: credentials check: wrong auth method {method}")
+                return False
+            dcreds = base64.b64decode(creds).decode()
+            username, password = dcreds.split(':', 1)
+            if username is None or password is None:
+                log.warning(f"send_message: credentials check: empty username={username} password={password} creds={creds} dcreds={dcreds}")
+                return False
+            if ht.check_password(username, password):
+                log.info(f"HTTP connection from IP {req.remote} was authenticated as user '{username}' (htpasswd:{self.cf.WEB_AUTHENTICATION})")
+                return True
+            else:
+                log.warning(f"send_message: credentials check: authentication failed")
+                return False
+        except Exception as e:
+            log.warning(f"send_message: credentials check: exception {e}")
+            return False
+
+
+    def ip_in_list(self, reqip, inlist):
+        try:
+            iplist = None
+            if isinstance(inlist, str):
+                iplist = json.loads(inlist)
+            else:
+                iplist = inlist
+            if not isinstance(iplist, list):
+                log.error(f"send_message: ip check: bad syntax of WEB_ALLOWED_ADDRESSES, forbidding access")
+                return False
+            ip = netaddr.IPAddress(reqip)
+            allowed = False
+            for ck in iplist:
+                if '/' in ck:
+                    net = netaddr.IPNetwork(ck)
+                    if ip in net:
+                        allowed = True
+                        log.debug(f"allowing access from IP {ip} because it belongs to network {net}")
+                        break
+                else:
+                    addr = netaddr.IPAddress(ck)
+                    if ip == addr:
+                        allowed = True
+                        log.debug(f"allowing access from IP {ip} because it equals to IP {addr}")
+                        break
+            if not allowed:
+                log.warning(f"preventing access from IP {ip}")
+            return allowed
+        except Exception as e:
+            log.warning(f"send_message: ip check: exception {e}")
+
     def send_message(self, req):
+        if self.cf.WEB_ALLOWED_ADDRESSES:
+            if not self.ip_in_list(req.remote, self.cf.WEB_ALLOWED_ADDRESSES):
+                return web.Response(status=403)
+        if self.cf.WEB_AUTHENTICATION:
+            if not self.authenticate(req, self.cf.WEB_AUTHENTICATION):
+                return web.Response(status=401)
+
         msg = {}
         if req.method == 'GET':
             dest = []
@@ -65,7 +131,7 @@ class GoeepWeb(web.UrlDispatcher):
                 return web.Response(status=400)
         else:
             return web.Response(status=400)
-        log.info(f"accepting SMS message from {msg['sender']} to {msg['dest']}: {msg['text']}")
+        log.info(f"accepting SMS message from IP {msg['ip']}: sender={msg['sender']} dest={msg['dest']}: {msg['text']}")
         ok, reason = self.goip.send_sms_message(msg)
         if ok:
             return web.Response(status=200)
