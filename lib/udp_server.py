@@ -370,7 +370,7 @@ class GoIPUDPProtocol(object):
                 self.transport.sendto(rmsg.encode(), self.goip_addr)
                 log.debug(f"{gmsg.msgid}: user context: authentication credentials were sent to GoIP at {self.goip_addr!r}")
             elif gmsg.type == msgtype.GOIP_SEND_FAILED:
-                log.error(f"{fmsg.msgid}: user context: GoIP reports that this user message couldn't be send (GOIP_SEND_FAILED): {gmsg['error']}")
+                log.error(f"{gmsg.msgid}: user context: GoIP reports that this user message couldn't be sent (GOIP_SEND_FAILED): {gmsg['error']}")
             elif gmsg.type == msgtype.GOIP_AUTH_ACK:
                 sendid, rmsg = GoeepMessage.new(self.sessionmgr, msgtype.SERVER_DO_SEND, sendid=gmsg.session_id)
                 if rmsg is not None:
