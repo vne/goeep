@@ -198,11 +198,27 @@ class GoeepMessage(object):
     def _parse_colon_separated_message(self):
         try:
             pairs = self.raw.split(';')
+            acc = []
+            stop = False
             for pair in pairs:
                 if len(pair.strip()):
                     # log.debug('  message pair: %s' % pair)
-                    (k, v) = pair.split(':', 1)
-                    self.msgdict[k.strip()] = v.strip()
+                    if 'stopfield' in self.mtype:
+                        if stop:
+                            acc.append(pair)
+                        else:
+                            (k, v) = pair.split(':', 1)
+                            if k.strip() == self.mtype.get('stopfield'):
+                                stop = True
+                                acc.append(v)
+                            else:
+                                self.msgdict[k.strip()] = v.strip()
+
+                    else:
+                        (k, v) = pair.split(':', 1)
+                        self.msgdict[k.strip()] = v.strip()
+            if stop:
+                self.msgdict[self.mtype.get('stopfield')] = ';'.join(acc)
         except ValueError:
             log.info(f"{self.msgid}: it seems like this message isn't a colon-separated one, giving up parsing")
         # print(self.msgdict)

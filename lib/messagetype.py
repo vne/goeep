@@ -62,6 +62,7 @@ TYPES = [
         "name": "goip_receive",
         "password_field": "password",
         "session_id": "RECEIVE",
+        "stopfield": "msg",
     },
     {
         "match": re.compile("^RECEIVE (\d+) OK", re.I),
